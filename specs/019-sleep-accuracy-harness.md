@@ -1,7 +1,8 @@
 # 019 — Sleep accuracy harness
 
 **Status:** built
-**Last updated:** 2026-11-18 (Walch input limited to 12 h either side of the PSG)
+**Last updated:** 2026-12-04 (WASO sums all wake minutes inside the Sleep Period; Wake Bout counts
+compare ≥ 5 min bouts on both sides, matching #84)
 **Issue:** https://github.com/ellismchardy/serenix/issues/82 (sleep accuracy map, #78; decisions
 in #81)
 
@@ -79,8 +80,10 @@ for the visible verdict only:
 - Sleep Onset error and Final Wake error, Serenix minus PSG, in minutes. PSG's Sleep Onset is
   the start of its first sleep Epoch; its Final Wake is the end of its last. Empty when Serenix
   found no Sleep Period;
-- Wake Bout count and mean Wake Bout length, Serenix's and PSG's side by side. PSG's Wake Bouts
-  are its runs of wake Epochs between its Sleep Onset and Final Wake, with no minimum length.
+- Wake Bout count and mean Wake Bout length, Serenix's and PSG's side by side. Both sides count
+  only unbroken wake stretches of at least **5 minutes** between Sleep Onset and Final Wake
+  (matching spec 012 / #84), while WASO bias still sums every wake minute / Epoch inside the Sleep
+  Period.
 
 **Pooled.** Sensitivity, specificity, accuracy and κ over all compared Epochs of all kept
 Reference Nights, per layer. Time Asleep bias: mean, SD and Bland–Altman 95% limits (mean ±
@@ -185,7 +188,10 @@ Scorer:
 - [x] A Reference Night where Serenix finds no Sleep Period scores all Epochs wake, has Time Asleep
       0, and empty Sleep Onset and Final Wake errors that the pooled means skip.
 - [x] PSG sleep from Epoch 2 to Epoch 9 (0-based) with wake at Epochs 5 and 7 has Sleep Onset at
-      60 s, Final Wake at 300 s, 2 Wake Bouts of 0.5 min each, and 3.0 min Time Asleep.
+      60 s, Final Wake at 300 s, 0 Wake Bouts (≥ 5 min), 1.0 min WASO, and 3.0 min Time Asleep; a
+      10-Epoch (5.0 min) wake run counts as 1 Wake Bout of 5.0 min.
+- [x] Serenix WASO counts all wake minutes inside the Sleep Period, including runs under 5 minutes
+      that are excluded from Wake Bouts.
 - [x] Time Asleep biases of +10 and −10 minutes pool to mean 0.0, SD 14.1 and limits −27.7 to
       +27.7 minutes.
 - [x] A sweep over 1.0, 2.0 and 3.0 writes three rows and marks the highest-κ row best; two rows

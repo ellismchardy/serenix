@@ -1,4 +1,5 @@
 import Foundation
+import SerenixCore
 
 /// PSG's own sleep on a Reference Night, from its Epochs (spec 019): what Serenix's Sleep Onset,
 /// Final Wake, Time Asleep and Wake Bouts are measured against. Unscored Epochs count as neither
@@ -12,8 +13,8 @@ public struct ReferenceSleep: Equatable, Sendable {
     public let timeAsleep: TimeInterval
     /// Seconds: wake Epochs between Sleep Onset and Final Wake × 30 s.
     public let wakeAfterSleepOnset: TimeInterval
-    /// Each run of wake Epochs between Sleep Onset and Final Wake, in minutes, oldest first. AASM
-    /// sets no minimum length for wake, so neither does this.
+    /// Each run of wake Epochs of at least `WakeBout.minimumMinutes` (5 min) between Sleep Onset
+    /// and Final Wake, in minutes, oldest first (spec 019, #84).
     public let wakeBoutMinutes: [Double]
 
     /// `epochs` oldest first.
@@ -37,7 +38,10 @@ public struct ReferenceSleep: Equatable, Sendable {
                 run += 1
                 wakeEpochs += 1
             } else if run > 0 {
-                bouts.append(Double(run) * epochSeconds / secondsPerMinute)
+                let minutes = Double(run) * epochSeconds / secondsPerMinute
+                if minutes >= Double(WakeBout.minimumMinutes) {
+                    bouts.append(minutes)
+                }
                 run = 0
             }
         }

@@ -379,7 +379,7 @@ private let traceWithOne74 = HeartRateTrace(
             DateInterval(start: at(3, 4, 30), end: at(3, 4, 37)),
         ]
     )
-    #expect(lane?.wakeText == "Woke 2 times \u{00B7} 15 min awake")
+    #expect(lane?.wakeText == "15 min awake \u{00B7} 2 wakes of 5+ min")
     #expect(lane?.notKeptText == nil)
 }
 
@@ -389,7 +389,7 @@ private let traceWithOne74 = HeartRateTrace(
     let night = nightOn3Nov(timeAsleep: 7 * oneHour + 40 * oneMinute)
     let lane = sleepView(nights: [night]).week.lanes.first
 
-    #expect(lane?.wakeText == "Woke 2 times \u{00B7} 20 min awake")
+    #expect(lane?.wakeText == "20 min awake \u{00B7} 2 wakes of 5+ min")
 }
 
 /// Where the Sleep popup has no minutes awake (Time Asleep implausible), the "Woke" text gives no
@@ -398,26 +398,55 @@ private let traceWithOne74 = HeartRateTrace(
     let night = nightOn3Nov(timeAsleep: -oneHour)
     let lane = sleepView(nights: [night]).week.lanes.first
 
-    #expect(lane?.wakeText == "Woke 2 times")
+    #expect(lane?.wakeText == "2 wakes of 5+ min")
 }
 
-@Test func oneWakeBoutReadsWokeOneTime() {
-    // Time Asleep 7 h 52 m, so the minutes awake (8 h − 7 h 52 m) are the one Wake Bout's 8.
+@Test func oneWakeBoutReadsOneWakeOfFivePlusMin() {
     let night = nightOn3Nov(
-        timeAsleep: 7 * oneHour + 52 * oneMinute,
+        timeAsleep: 7 * oneHour + 50 * oneMinute,
         wakeBouts: [WakeBout(start: at(3, 2, 10), minutes: 8)]
     )
     let lane = sleepView(nights: [night]).week.lanes.first
 
-    #expect(lane?.wakeText == "Woke 1 time \u{00B7} 8 min awake")
+    #expect(lane?.wakeText == "10 min awake \u{00B7} 1 wake of 5+ min")
 }
 
-@Test func noWakeBoutsReadsDidntWake() {
+@Test func zeroMinutesAwakeAndNoWakeBoutsReadsDidntWake() {
     let night = nightOn3Nov(timeAsleep: 8 * oneHour, wakeBouts: [])
     let lane = sleepView(nights: [night]).week.lanes.first
 
     #expect(lane?.wakeText == "Didn't wake")
     #expect(lane?.chart?.wakeBouts == [])
+}
+
+@Test func totalWakeWithNoFiveMinuteWakeBoutsReadsNoWakesOfFivePlusMin() {
+    let night = nightOn3Nov(timeAsleep: 7 * oneHour + 46 * oneMinute, wakeBouts: [])
+    let lane = sleepView(nights: [night]).week.lanes.first
+
+    #expect(lane?.wakeText == "14 min awake \u{00B7} no wakes of 5+ min")
+    #expect(lane?.chart?.wakeBouts == [])
+}
+
+/// Spec 012 (#84): an older stored Night that still holds 1–4 min Wake Bouts shows only its ≥ 5 min
+/// Wake Bouts on the lane, chart and What stood out.
+@Test func storedNightWithShortWakeBoutsFromOlderBuildShowsOnlyFiveMinuteBouts() {
+    let night = nightOn3Nov(
+        timeAsleep: 7 * oneHour + 45 * oneMinute,
+        wakeBouts: [
+            WakeBout(start: at(3, 1, 0), minutes: 2),
+            WakeBout(start: at(3, 2, 10), minutes: 8),
+            WakeBout(start: at(3, 4, 0), minutes: 4),
+        ]
+    )
+    let view = sleepView(nights: sixEarlierNights + [night])
+    let lane = view.week.lanes.first
+    let expected = [DateInterval(start: at(3, 2, 10), end: at(3, 2, 18))]
+
+    #expect(lane?.wakeNotches == expected)
+    #expect(lane?.chart?.wakeBouts == expected)
+    #expect(lane?.wakeText == "15 min awake \u{00B7} 1 wake of 5+ min")
+    #expect(view.standouts.first?.text == "15 min awake \u{00B7} 1 wake of 5+ min")
+    #expect(view.standouts.first?.detail == "02:10 \u{00B7} 8 min")
 }
 
 /// With a Heart Rate Trace but no Wake Bouts kept, the chart shows and there's no "Woke" text.
@@ -908,7 +937,7 @@ private let sixEarlierNights =
 
     #expect(
         standouts.map(\.text) == [
-            "Woke 2 times \u{00B7} 15 min awake",
+            "15 min awake \u{00B7} 2 wakes of 5+ min",
             "Fell asleep around your usual time",
             "Heart rate settled to 52 bpm",
         ]
@@ -970,7 +999,7 @@ private func bedtimeStandout(sleepOnset: Date) -> SleepStandout? {
 
     #expect(
         sleepView(nights: nights).standouts.map(\.text) == [
-            "Woke 2 times \u{00B7} 15 min awake",
+            "15 min awake \u{00B7} 2 wakes of 5+ min",
             "Heart rate settled to 52 bpm",
         ]
     )
@@ -983,7 +1012,7 @@ private func bedtimeStandout(sleepOnset: Date) -> SleepStandout? {
 
     #expect(
         view.standouts.map(\.text) == [
-            "Woke 2 times",
+            "2 wakes of 5+ min",
             "Heart rate settled to 52 bpm",
         ]
     )
@@ -1018,7 +1047,7 @@ private func bedtimeStandout(sleepOnset: Date) -> SleepStandout? {
 
     #expect(
         view.standouts.map(\.text) == [
-            "Woke 2 times \u{00B7} 15 min awake",
+            "15 min awake \u{00B7} 2 wakes of 5+ min",
             "Fell asleep around your usual time",
         ]
     )
@@ -1064,11 +1093,21 @@ private func bedtimeStandout(sleepOnset: Date) -> SleepStandout? {
     )
 }
 
-/// A Night with its Wake Bouts kept but none reads "Didn't wake", with nothing more to add.
-@Test func aNightWithNoWakeBoutsReadsDidntWakeWithNoDetail() {
-    let night = nightOn3Nov(wakeBouts: [])
+/// A Night with 0 min awake and no Wake Bouts reads "Didn't wake", with nothing more to add.
+@Test func aNightWithNoWakeReadsDidntWakeWithNoDetail() {
+    let night = nightOn3Nov(timeAsleep: 8 * oneHour, wakeBouts: [])
     let first = sleepView(nights: sixEarlierNights + [night]).standouts.first
 
     #expect(first?.text == "Didn't wake")
+    #expect(first?.detail == "")
+}
+
+/// A Night with short wake (> 0 min) and no 5+ min Wake Bouts reads "no wakes of 5+ min" with
+/// empty detail.
+@Test func aNightWithShortWakeOnlyReadsNoWakesOfFivePlusMinWithNoDetail() {
+    let night = nightOn3Nov(timeAsleep: 7 * oneHour + 45 * oneMinute, wakeBouts: [])
+    let first = sleepView(nights: sixEarlierNights + [night]).standouts.first
+
+    #expect(first?.text == "15 min awake \u{00B7} no wakes of 5+ min")
     #expect(first?.detail == "")
 }

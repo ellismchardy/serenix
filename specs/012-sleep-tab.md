@@ -1,9 +1,8 @@
 # 012 — Sleep tab
 
 **Status:** built
-**Last updated:** 2026-11-04 (lanes and chart restyled from the graphs prototype's variant E:
-gradient block with Wake Bout notches, one-picture chart in the accent colour, smoothed curve;
-the missing-trace queue runs on every launch; built)
+**Last updated:** 2026-12-04 (5-minute minimum Wake Bout while keeping all wake minutes out of
+Time Asleep, decided in #84)
 
 ## Problem
 Everything Serenix knows about a night's sleep fits in one Sleep popup about one Night. The
@@ -101,9 +100,11 @@ lines and labels every 2 hours ("22", "00", "02" …) under the last lane:
     smoothed), widened to take in the Night's Sleeping HR so its line is always on the chart,
     with no gridlines or bpm labels;
   - under it, hour ticks every 2 hours at their clock positions (none at the chart's ends);
-  - under the chart: "Woke 2 times · 15 min awake" ("Woke 1 time", "Didn't wake" with none; the
-    total is the Sleep popup's minutes awake, Final Wake − Sleep Onset − Time Asleep, spec 002)
-    and **Sleep Score ›**, which opens the Sleep popup for that Night.
+  - under the chart: "38 min awake · 3 wakes of 5+ min" ("1 wake of 5+ min" for 1; "14 min awake ·
+    no wakes of 5+ min" when total wake is over 0 with no Wake Bout; "Didn't wake" only when total
+    wake is 0; fallback "3 wakes of 5+ min" if total wake is missing; the total is the Sleep popup's
+    minutes awake, Final Wake − Sleep Onset − Time Asleep, spec 002) and **Sleep Score ›**, which
+    opens the Sleep popup for that Night.
 - **Not kept:** a Night with no Heart Rate Trace opens to "Heart rate isn't kept for Nights older
   than 30 days." in place of the chart, and its lane has no Wake Bout notches. Its Time Asleep
   and block still show.
@@ -120,8 +121,10 @@ lines and labels every 2 hours ("22", "00", "02" …) under the last lane:
 
 **What stood out.** About the Night dated D; a card of up to three rows, each a line and a
 smaller detail, in this order:
-- **Wake Bouts:** "Woke 2 times · 15 min awake" (as under the chart), with the Wake Bouts as the
-  detail, oldest first: "02:10 · 8 min · 04:30 · 7 min". Left out when Wake Bouts aren't kept.
+- **Wake Bouts:** the same wake summary line as under the chart ("38 min awake · 3 wakes of 5+
+  min", "14 min awake · no wakes of 5+ min", or "Didn't wake"), with the Wake Bouts (≥ 5 min) as the
+  detail, oldest first: "02:10 · 8 min · 04:30 · 7 min" (empty detail with no Wake Bout). Left out
+  when Wake Bouts aren't kept.
 - **Bedtime:** against the usual Sleep Onset, the median of the Sleep Onset clock times of the
   Nights dated D − 7 to D − 1 (shortest way round the clock): "Fell asleep 40 min earlier than
   usual" or "… later than usual" when more than 30 min apart, otherwise "Fell asleep around your
@@ -137,9 +140,12 @@ be shorter. A step's value is the mean heart rate of its History Records with a 
 rate, in bpm, unrounded; a step with fewer than **150** such records is missing. A Night with no
 Time in Bed covers Sleep Onset to Final Wake instead.
 
-**Wake Bouts** (stored with each Night). Built with the Night: each unbroken run of wake minutes
-between Sleep Onset and Final Wake, from the same sleep/wake labelling that finds the Sleep
-Period (spec 003), as its start and its length in whole minutes.
+**Wake Bouts** (stored with each Night). Built with the Night: each unbroken run of at least **5**
+wake minutes between Sleep Onset and Final Wake, from the same sleep/wake labelling that finds the
+Sleep Period (spec 003), as its start and its length in whole minutes. Every wake minute inside the
+Sleep Period still counts against Time Asleep (no minimum length; decided in #84), so a Night's
+Wake Bouts need not add up to its total minutes awake. When displaying stored or Backup-restored
+Nights built before this rule, the Sleep view also filters `wakeBouts` to at least 5 minutes.
 
 **Nights missing a Heart Rate Trace.** Every time Serenix opens, and whenever it works Nights out
 again (after a sync or a Profile change), it queues one rebuild (spec 003,
@@ -216,9 +222,10 @@ Heart Rate Trace and Wake Bouts (Nights from History Records):
       150 at 0 read 60; 149 at 60 and 151 at 0 is missing.
 - [x] A Night whose Sleep Period has wake minutes 02:00 to 02:07 and no other wake has one Wake
       Bout, starting 02:00, 8 minutes long.
-- [x] The fixture night's Wake Bouts add up to its Final Wake − Sleep Onset − Time Asleep, in
-      minutes, and its Sleep Onset, Final Wake, Time in Bed and Time Asleep are unchanged
-      (spec 003).
+- [x] A Night whose Sleep Period has a 4-minute wake run and a 5-minute wake run has one Wake Bout
+      (the 5-minute run), while all 9 wake minutes count against Time Asleep.
+- [x] The fixture night keeps only wake runs of at least 5 minutes as Wake Bouts, and its Sleep
+      Onset, Final Wake, Time in Bed and Time Asleep are unchanged (spec 003).
 
 Night rebuilds (missing-trace queue):
 - [x] With now 30 Nov 2026 12:00, stored Nights dated 31 Oct and 1 Nov with no Heart Rate Trace and
@@ -271,9 +278,13 @@ Onset 23:00, Final Wake 07:00, Time Asleep 7 h 45 m, Sleeping HR 52, and Wake Bo
       stays missing and its neighbours draw at 60; the y-axis still runs from the steps as kept
       (60 to 74: 57 to 77).
 - [x] The asleep shading runs 23:00 to 07:00, labelled "asleep 23:00" and "07:00"; the Wake Bout
-      columns run 02:10–02:18 and 04:30–04:37; under the chart it reads "Woke 2 times · 15 min
-      awake".
-- [x] One Wake Bout reads "Woke 1 time"; none reads "Didn't wake".
+      columns run 02:10–02:18 and 04:30–04:37; under the chart it reads "15 min awake · 2 wakes of
+      5+ min".
+- [x] One Wake Bout with 10 min total awake reads "10 min awake · 1 wake of 5+ min"; 14 min total
+      awake with no Wake Bouts reads "14 min awake · no wakes of 5+ min"; 0 min awake reads "Didn't
+      wake".
+- [x] A stored Night holding 1–4 min Wake Bouts from an older build shows only its ≥ 5 min Wake
+      Bouts as lane notches, chart columns and detail items.
 - [x] With no Time in Bed, the chart runs 23:00 to 07:00 and the block has no track.
 - [x] With no Heart Rate Trace, its chart is "Heart rate isn't kept for Nights older than 30
       days.", its block has no notches, and its Time Asleep still reads "7h 45m".
@@ -291,9 +302,9 @@ Tonight (Sleep view; Nights dated 28 Oct to 3 Nov, each Sleep Onset 23:00, Final
 
 What stood out (Sleep view; the 3 Nov Night above, and Nights dated 28 Oct to 2 Nov each with
 Sleep Onset 23:00):
-- [x] Its rows read "Woke 2 times · 15 min awake" / "02:10 · 8 min · 04:30 · 7 min", "Fell asleep
-      around your usual time" / "Usual 23:00, last night 23:00", and "Heart rate settled to 52
-      bpm".
+- [x] Its rows read "15 min awake · 2 wakes of 5+ min" / "02:10 · 8 min · 04:30 · 7 min", "Fell
+      asleep around your usual time" / "Usual 23:00, last night 23:00", and "Heart rate settled to
+      52 bpm".
 - [x] With 3 Nov's Sleep Onset at 23:40, the bedtime row reads "Fell asleep 40 min later than
       usual"; at 22:20, "Fell asleep 40 min earlier than usual"; at 23:30, "around your usual
       time".
@@ -325,7 +336,7 @@ Build and phone:
 - Scrubbing the chart, marking the lowest heart rate, and HRV, respiratory rate, skin
   temperature or SpO2 through the night.
 - More than three What stood out rows, or ranking them by how unusual they are.
-- A minimum Wake Bout length, or merging short ones (tuning).
+- Merging short Wake Bouts (tuning).
 - Reminders or notifications for the bedtime.
 - A custom tab bar, more tabs, a search tab, or an accessory above the tab bar (like the
   "Capture" button in iOS 26 apps); minimising the tab bar on scroll.

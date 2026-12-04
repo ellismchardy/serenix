@@ -131,7 +131,7 @@ public enum Scorer {
         }
         let psg = ReferenceSleep(epochs: night.epochs)
         let serenixBouts = period?.wakeBouts.map { Double($0.minutes) } ?? []
-        let serenixWASO = serenixBouts.reduce(0, +)
+        let serenixWASO = Double(period?.minuteIsAsleep.filter { !$0 }.count ?? 0)
         return ReferenceNightResult(
             id: night.id,
             coverage: scored == 0 ? 0 : Double(reference.count) / Double(scored),

@@ -154,7 +154,7 @@ private func epochs(_ count: Int, label: (Int) -> EpochLabel = { _ in .n2 }) -> 
 /// 20 still minutes: Serenix's Sleep Period is minutes 0–20, Time Asleep 20 min, no Wake Bouts.
 /// PSG (40 Epochs) is wake at Epochs 0–3, 20 and 38–39, else N2: Sleep Onset 120 s (Epoch 4),
 /// Final Wake 1140 s (end of Epoch 37), 33 sleep Epochs = 16.5 min, WASO 0.5 min (Epoch 20),
-/// one Wake Bout of 0.5 min.
+/// 0 Wake Bouts (≥ 5 min).
 private func stillNightWithPSGWake() -> ReferenceNight {
     ReferenceNight(
         id: "still-night",
@@ -175,7 +175,7 @@ private func restlessNight() -> ReferenceNight {
 
 /// Spec 019, Per Reference Night: the visible verdict's errors are Serenix minus PSG, in minutes.
 /// Time Asleep 20 − 16.5 = +3.5; WASO 0 − 0.5 = −0.5; Sleep Onset 0 − 2 = −2.0; Final Wake
-/// 20 − 19 = +1.0; Wake Bouts 0 (no mean) against PSG's 1 of 0.5 min.
+/// 20 − 19 = +1.0; Wake Bouts 0 against PSG's 0 (the 0.5 min wake is under 5 min).
 @Test func aReferenceNightReportsSerenixMinusPSGErrorsInMinutes() throws {
     let result = Scorer.score(
         stillNightWithPSGWake(),
@@ -188,8 +188,25 @@ private func restlessNight() -> ReferenceNight {
     #expect(abs(try #require(result.finalWakeError) - 1.0) < 1e-9)
     #expect(result.serenixWakeBouts == 0)
     #expect(result.serenixMeanWakeBoutMinutes == nil)
-    #expect(result.referenceWakeBouts == 1)
-    #expect(abs(try #require(result.referenceMeanWakeBoutMinutes) - 0.5) < 1e-9)
+    #expect(result.referenceWakeBouts == 0)
+    #expect(result.referenceMeanWakeBoutMinutes == nil)
+}
+
+/// Spec 019 (#84): Serenix WASO counts all wake minutes inside the Sleep Period, including runs
+/// under 5 minutes that are excluded from Wake Bouts. 24 minutes: 10 still, 2 active, 12 still
+/// against all-sleep PSG → 0 Wake Bouts (< 5 min), WASO bias +2.0 min, Time Asleep bias −2.0 min.
+@Test func serenixWASOCountsShortWakeRunsExcludedFromWakeBouts() {
+    let night = ReferenceNight(
+        id: "short-wake-night",
+        seconds: labellingSeconds(0..<(24 * 60)) { (10...11).contains($0 / 60) },
+        epochs: epochs(48)
+    )
+
+    let result = Scorer.score(night, activeAboveDegrees: SleepWakeLabeller.appThreshold)
+
+    #expect(result.serenixWakeBouts == 0)
+    #expect(abs(result.wasoBias - 2.0) < 1e-9)
+    #expect(abs(result.timeAsleepBias - -2.0) < 1e-9)
 }
 
 /// Spec 019, Scorer: a Reference Night where Serenix finds no Sleep Period has Time Asleep 0
@@ -241,7 +258,7 @@ private func restlessNight() -> ReferenceNight {
 /// (33 + 36)/75 = 0.92.
 /// Errors: Time Asleep +3.5 and −21.0 → mean −8.75; WASO −0.5 and 0 → mean −0.25; Sleep Onset
 /// −2.0 and Final Wake +1.0 from the still night only (count 1); Wake Bout count error
-/// 0 − 1 = −1 and 0 − 0 = 0 → mean −0.5.
+/// 0 − 0 = 0 on both nights → mean 0.0.
 @Test func pooledScoresCoverAllKeptEpochsAndSkipMissingErrors() throws {
     let scored = Scorer.score(
         [stillNightWithPSGWake(), restlessNight()],
@@ -270,7 +287,7 @@ private func restlessNight() -> ReferenceNight {
     #expect(pooled.finalWakeError.count == 1)
     #expect(abs(try #require(pooled.finalWakeError.mean) - 1.0) < 1e-9)
     #expect(pooled.wakeBoutCountError.count == 2)
-    #expect(abs(try #require(pooled.wakeBoutCountError.mean) - -0.5) < 1e-9)
+    #expect(abs(try #require(pooled.wakeBoutCountError.mean) - 0.0) < 1e-9)
 }
 
 /// With no Reference Night kept there is nothing to pool.
