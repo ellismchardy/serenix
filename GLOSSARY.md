@@ -92,17 +92,18 @@ The moment the user last wakes at the end of a Sleep Period.
 The span around a Sleep Period during which the user is lying down but not up and about.
 
 **Time Asleep**:
-The part of a Sleep Period spent asleep: from Sleep Onset to Final Wake, minus the Wake Bouts
-inside it.
+The part of a Sleep Period spent asleep: every asleep minute from Sleep Onset to Final Wake,
+leaving out all wake inside it.
 _Avoid_: sleep duration, total sleep
 
 **Wake Bout**:
-One unbroken stretch of wake inside a Sleep Period, between Sleep Onset and Final Wake.
+One unbroken stretch of wake of at least 5 minutes inside a Sleep Period, between Sleep Onset
+and Final Wake.
 _Avoid_: awakening, interruption, disturbance
 
 **Sleep Stage**:
 One of the three states that divide a Sleep Period's Time Asleep: Light, Deep or REM. Awake
-stretches inside a Sleep Period remain Wake Bouts, not a Sleep Stage.
+stretches inside a Sleep Period remain wake, not a Sleep Stage.
 _Avoid_: Core (Apple's term for Light), SWS, slow-wave sleep, NREM, N1/N2/N3 (outside sleep
 accuracy references)
 

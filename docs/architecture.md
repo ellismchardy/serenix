@@ -83,8 +83,9 @@ score's spec.
   it on the phone. Installs expire after 7 days.
 
 ## Not in v1
-Sleep stages (light, deep, REM), Stress, reading other devices from Apple Health, Fitbit,
+Stress, reading other devices from Apple Health, Fitbit,
 starting a sync in the background, iCloud sync, and the Whoop 4.0 and MG.
+Sleep stages (Light, Deep, REM) are in scope behind an accuracy bar (ADR 0010).
 
 ## Cross-cutting concerns
 - Auth: none. No accounts. The only "auth" is BLE pairing with the Strap, which encrypts the
