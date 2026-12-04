@@ -100,6 +100,12 @@ _Avoid_: sleep duration, total sleep
 One unbroken stretch of wake inside a Sleep Period, between Sleep Onset and Final Wake.
 _Avoid_: awakening, interruption, disturbance
 
+**Sleep Stage**:
+One of the three states that divide a Sleep Period's Time Asleep: Light, Deep or REM. Awake
+stretches inside a Sleep Period remain Wake Bouts, not a Sleep Stage.
+_Avoid_: Core (Apple's term for Light), SWS, slow-wave sleep, NREM, N1/N2/N3 (outside sleep
+accuracy references)
+
 **Heart Rate Trace**:
 The user's heart rate through one Night's Time in Bed, in 5-minute steps, kept with the Night.
 _Avoid_: overnight HR, HR series, HR graph
