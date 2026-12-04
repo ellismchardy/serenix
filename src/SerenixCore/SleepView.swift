@@ -139,7 +139,7 @@ public struct SleepStandout: Equatable, Sendable {
     {
         var rows: [SleepStandout] = []
         if let woke = SleepLane.wakeText(of: night) {
-            let bouts = (night.wakeBouts ?? []).sorted { $0.start < $1.start }
+            let bouts = SleepLane.shownBouts(of: night)
             let detail = bouts.map {
                 "\(clockText($0.start, in: timeZone)) \u{00B7} \($0.minutes) min"
             }
@@ -438,22 +438,37 @@ public struct SleepLane: Equatable, Sendable {
             }
     }
 
-    /// "Woke 2 times · 15 min awake", "Didn't wake"; nil when the Wake Bouts aren't kept, or the
-    /// Night has no Heart Rate Trace (spec 012, Not kept: the note stands in for all of it).
-    static func wakeText(of night: Night) -> String? {
-        guard night.heartRateTrace != nil, let bouts = night.wakeBouts else { return nil }
-        if bouts.isEmpty { return "Didn't wake" }
-        let woke = "Woke \(bouts.count) time\(bouts.count == 1 ? "" : "s")"
-        // The Sleep popup's minutes awake (spec 002), which the Wake Bouts add up to; no total
-        // where the Sleep popup has none ("—"), so the two never disagree.
-        return night.minutesAwake.map { "\(woke) \u{00B7} \($0) min awake" } ?? woke
+    /// Kept Wake Bouts of at least `WakeBout.minimumMinutes`, oldest first. Defensively filters
+    /// older stored or Backup-restored Nights that still hold 1–4 min bouts (spec 012, #84).
+    static func shownBouts(of night: Night) -> [WakeBout] {
+        (night.wakeBouts ?? [])
+            .filter { $0.minutes >= WakeBout.minimumMinutes }
+            .sorted { $0.start < $1.start }
     }
 
-    /// Each Wake Bout clamped to `block`, oldest first; none for a Night with no Heart Rate Trace
-    /// (spec 012, Not kept).
+    /// "38 min awake · 3 wakes of 5+ min", "14 min awake · no wakes of 5+ min", or "Didn't wake"
+    /// (only when total wake is 0); nil when the Wake Bouts aren't kept, or the Night has no Heart
+    /// Rate Trace (spec 012, #84).
+    static func wakeText(of night: Night) -> String? {
+        guard night.heartRateTrace != nil, night.wakeBouts != nil else { return nil }
+        let bouts = shownBouts(of: night)
+        if let awake = night.minutesAwake {
+            if awake == 0 && bouts.isEmpty { return "Didn't wake" }
+            let boutsText =
+                bouts.isEmpty
+                ? "no wakes of 5+ min"
+                : "\(bouts.count) wake\(bouts.count == 1 ? "" : "s") of 5+ min"
+            return "\(awake) min awake \u{00B7} \(boutsText)"
+        }
+        if bouts.isEmpty { return "Didn't wake" }
+        return "\(bouts.count) wake\(bouts.count == 1 ? "" : "s") of 5+ min"
+    }
+
+    /// Each Wake Bout (≥ 5 min) clamped to `block`, oldest first; none for a Night with no Heart
+    /// Rate Trace (spec 012, Not kept).
     static func wakeNotches(of night: Night, in block: DateInterval) -> [DateInterval] {
         guard night.heartRateTrace != nil else { return [] }
-        return (night.wakeBouts ?? []).sorted { $0.start < $1.start }.compactMap { bout in
+        return shownBouts(of: night).compactMap { bout in
             let start = max(bout.start, block.start)
             let end = min(bout.end, block.end)
             return end > start ? DateInterval(start: start, end: end) : nil

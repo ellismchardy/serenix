@@ -551,10 +551,38 @@ private func heartRateTraceStepAt0300(bpmAt0300: (Int) -> Int) throws -> Double?
     #expect(wakeBouts.isEmpty)
 }
 
-/// Spec 012: the fixture night's Wake Bouts add up to its Final Wake − Sleep Onset − Time Asleep,
-/// in minutes, and its Sleep Period and Time in Bed are unchanged. Spec 003's literals: Sleep
-/// Onset 21:05, Final Wake 03:42 (6 h 37 m apart) and Time Asleep 5 h 52 m, so 45 minutes awake.
-@Test func fixtureNightWakeBoutsAddUpToItsMinutesAwakeAndItsSleepPeriodIsUnchanged() throws {
+/// Spec 012 (#84): a 4-minute wake run and a 5-minute wake run keep only the 5-minute run as a
+/// Wake Bout, while all 9 wake minutes count against Time Asleep.
+@Test func onlyWakeRunsOfAtLeastFiveMinutesBecomeWakeBoutsWhileAllWakeCountsAgainstTimeAsleep()
+    throws
+{
+    let up = RecordMinute(bpm: 55, activeSeconds: 60)
+    let awakeInBed = RecordMinute(bpm: 55, activeSeconds: 15)
+    let still = RecordMinute(bpm: 55)
+    // 23:10–01:10 still (120), 4 awake, 01:14–03:10 still (116), 5 awake, 03:15–06:50 still (215).
+    // Total span: 460 min; total wake: 9 min; Time Asleep: 451 min.
+    let minutes =
+        Array(repeating: up, count: 30) + Array(repeating: awakeInBed, count: 10)
+        + Array(repeating: still, count: 120) + Array(repeating: awakeInBed, count: 4)
+        + Array(repeating: still, count: 116) + Array(repeating: awakeInBed, count: 5)
+        + Array(repeating: still, count: 215) + Array(repeating: awakeInBed, count: 10)
+        + Array(repeating: up, count: 30)
+    let records = historyRecords(startingAt: utcDate(2026, 11, 15, 22, 30), minutes: minutes)
+
+    let found = nights(from: records, in: london)
+
+    try #require(found.count == 1)
+    let night = found[0]
+    let expectedAsleep: TimeInterval? = 451 * 60
+    #expect(night.timeAsleep == expectedAsleep)
+    let wakeBouts = try #require(night.wakeBouts)
+    #expect(wakeBouts == [WakeBout(start: utcDate(2026, 11, 16, 3, 10), minutes: 5)])
+}
+
+/// Spec 012 (#84): the fixture night keeps only wake runs of at least 5 minutes as Wake Bouts, and
+/// its Sleep Period, Time in Bed and Time Asleep are unchanged (spec 003's literals: Sleep Onset
+/// 21:05, Final Wake 03:42, Time Asleep 5 h 52 m, so 45 total minutes awake).
+@Test func fixtureNightKeepsOnlyFiveMinuteWakeBoutsAndItsSleepPeriodIsUnchanged() throws {
     let found = unmodifiedFixtureNights
 
     try #require(found.count == 1)
@@ -570,5 +598,7 @@ private func heartRateTraceStepAt0300(bpmAt0300: (Int) -> Int) throws -> Double?
     let fiveHoursFiftyTwo: TimeInterval? = 352 * 60
     #expect(night.timeAsleep == fiveHoursFiftyTwo)
     let wakeBouts = try #require(night.wakeBouts)
-    #expect(wakeBouts.map(\.minutes).reduce(0, +) == 45)
+    #expect(!wakeBouts.isEmpty)
+    #expect(wakeBouts.allSatisfy { $0.minutes >= WakeBout.minimumMinutes })
+    #expect(wakeBouts.map(\.minutes).reduce(0, +) < 45)
 }
